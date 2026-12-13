@@ -1,0 +1,249 @@
+과제
+
+1,#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include "raylib.h"
+
+int main(void) {
+    const int screenWidth = 800;
+    const int screenHeight = 500;
+
+    float paddleWidth = 12.0f;
+    float paddleHeight = 90.0f;
+    float paddleSpeed = 420.0f;
+    float aiSpeed = 320.0f;
+
+    Rectangle player;
+    Rectangle ai;
+    Vector2 ballPos;
+    Vector2 ballSpeed;
+    float ballRadius = 10.0f;
+
+    int playerScore = 0;
+    int aiScore = 0;
+
+    char pScoreText[16];
+    char aiScoreText[16];
+
+    InitWindow(screenWidth, screenHeight, "AI Pong - raylib");
+    SetTargetFPS(60);
+
+    player.x = 30.0f;
+    player.y = screenHeight / 2.0f - paddleHeight / 2.0f;
+    player.width = paddleWidth;
+    player.height = paddleHeight;
+
+    ai.x = screenWidth - 30.0f - paddleWidth;
+    ai.y = screenHeight / 2.0f - paddleHeight / 2.0f;
+    ai.width = paddleWidth;
+    ai.height = paddleHeight;
+
+    ballPos.x = screenWidth / 2.0f;
+    ballPos.y = screenHeight / 2.0f;
+
+    ballSpeed.x = 320.0f;
+    ballSpeed.y = 240.0f;
+
+    while (!WindowShouldClose()) {
+        float dt = GetFrameTime();
+        float aiCenter;
+        float hitOffset;
+
+        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W)) {
+            player.y -= paddleSpeed * dt;
+        }
+        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S)) {
+            player.y += paddleSpeed * dt;
+        }
+
+        if (player.y < 0.0f) player.y = 0.0f;
+        if (player.y + player.height > screenHeight) {
+            player.y = screenHeight - player.height;
+        }
+
+        ballPos.x += ballSpeed.x * dt;
+        ballPos.y += ballSpeed.y * dt;
+
+        if (ballPos.y - ballRadius <= 0.0f) {
+            ballPos.y = ballRadius;
+            ballSpeed.y *= -1.0f;
+        }
+        if (ballPos.y + ballRadius >= screenHeight) {
+            ballPos.y = screenHeight - ballRadius;
+            ballSpeed.y *= -1.0f;
+        }
+
+        aiCenter = ai.y + ai.height / 2.0f;
+        if (aiCenter < ballPos.y - 8.0f) {
+            ai.y += aiSpeed * dt;
+        } else if (aiCenter > ballPos.y + 8.0f) {
+            ai.y -= aiSpeed * dt;
+        }
+
+        if (ai.y < 0.0f) ai.y = 0.0f;
+        if (ai.y + ai.height > screenHeight) {
+            ai.y = screenHeight - ai.height;
+        }
+
+        if (CheckCollisionCircleRec(ballPos, ballRadius, player) && ballSpeed.x < 0.0f) {
+            ballSpeed.x *= -1.05f;
+            hitOffset = (ballPos.y - (player.y + player.height / 2.0f)) / (player.height / 2.0f);
+            ballSpeed.y = hitOffset * 350.0f;
+        }
+
+        if (CheckCollisionCircleRec(ballPos, ballRadius, ai) && ballSpeed.x > 0.0f) {
+            ballSpeed.x *= -1.05f;
+            hitOffset = (ballPos.y - (ai.y + ai.height / 2.0f)) / (ai.height / 2.0f);
+            ballSpeed.y = hitOffset * 350.0f;
+        }
+
+        if (ballPos.x < 0.0f) {
+            aiScore++;
+            ballPos.x = screenWidth / 2.0f;
+            ballPos.y = screenHeight / 2.0f;
+            ballSpeed.x = 320.0f;
+            ballSpeed.y = 240.0f;
+        }
+
+        if (ballPos.x > screenWidth) {
+            playerScore++;
+            ballPos.x = screenWidth / 2.0f;
+            ballPos.y = screenHeight / 2.0f;
+            ballSpeed.x = -320.0f;
+            ballSpeed.y = 240.0f;
+        }
+
+        sprintf(pScoreText, "%d", playerScore);
+        sprintf(aiScoreText, "%d", aiScore);
+
+        BeginDrawing();
+        ClearBackground(BLACK);
+
+        DrawLine(screenWidth / 2, 0, screenWidth / 2, screenHeight, DARKGRAY);
+        DrawRectangleRec(player, RAYWHITE);
+        DrawRectangleRec(ai, SKYBLUE);
+        DrawCircleV(ballPos, ballRadius, YELLOW);
+
+        DrawText(pScoreText, screenWidth / 4, 25, 40, RAYWHITE);
+        DrawText(aiScoreText, screenWidth * 3 / 4, 25, 40, SKYBLUE);
+        DrawText("Move: W/S or Up/Down", 20, screenHeight - 30, 18, GRAY);
+
+        EndDrawing();
+    }
+
+    CloseWindow();
+    return 0;
+}
+
+2,#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include <string.h>
+#include "sqlite3.h"
+
+int main(void) {
+    sqlite3* db = NULL;
+    char* errMsg = NULL;
+    int rc;
+
+    rc = sqlite3_open("scores.db", &db);
+    if (rc != SQLITE_OK) {
+        printf("DB 열기 실패: %s\n", sqlite3_errmsg(db));
+        return 1;
+    }
+
+    const char* dropSql = "DROP TABLE IF EXISTS score;";
+    sqlite3_exec(db, dropSql, NULL, NULL, &errMsg);
+
+    const char* createSql =
+        "CREATE TABLE score ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "name TEXT NOT NULL,"
+        "c_score INTEGER NOT NULL,"
+        "eng_score INTEGER NOT NULL"
+        ");";
+
+    rc = sqlite3_exec(db, createSql, NULL, NULL, &errMsg);
+    if (rc != SQLITE_OK) {
+        printf("테이블 생성 실패: %s\n", errMsg);
+        sqlite3_free(errMsg);
+        sqlite3_close(db);
+        return 1;
+    }
+
+    const char* insertSql =
+        "INSERT INTO score (name, c_score, eng_score) VALUES "
+        "('홍길동', 90, 85),"
+        "('이순신', 95, 92),"
+        "('강감찬', 78, 88),"
+        "('유관순', 88, 96);";
+
+    rc = sqlite3_exec(db, insertSql, NULL, NULL, &errMsg);
+    if (rc != SQLITE_OK) {
+        printf("데이터 삽입 실패: %s\n", errMsg);
+        sqlite3_free(errMsg);
+        sqlite3_close(db);
+        return 1;
+    }
+
+    char targetName[50];
+    printf("검색할 이름 입력: ");
+    scanf("%49s", targetName);
+
+    const char* selectSql = "SELECT name, c_score, eng_score FROM score WHERE name = ?;";
+    sqlite3_stmt* stmt = NULL;
+
+    rc = sqlite3_prepare_v2(db, selectSql, -1, &stmt, NULL);
+    if (rc == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, targetName, -1, SQLITE_STATIC);
+
+        int found = 0;
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            const unsigned char* name = sqlite3_column_text(stmt, 0);
+            int cScore = sqlite3_column_int(stmt, 1);
+            int engScore = sqlite3_column_int(stmt, 2);
+            double avg = (cScore + engScore) / 2.0;
+
+            printf("이름: %s | C언어: %d | 영어: %d | 평균: %.2f\n",
+                   name, cScore, engScore, avg);
+            found = 1;
+        }
+
+        if (!found) {
+            printf("'%s' 학생의 성적 데이터를 찾을 수 없습니다.\n", targetName);
+        }
+    } else {
+        printf("조회 준비 실패: %s\n", sqlite3_errmsg(db));
+    }
+
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+    return 0;
+}
+
+3,#include <iostream>
+using namespace std;
+
+int main() {
+    int a = 15;
+    int b = 25;
+    cout << a + b << endl;
+    return 0;
+}
+
+4,fn main() {
+    let a: i32 = 12;
+    let b: i32 = 28;
+    println!("{}", a + b);
+}
+
+5,#include <iostream>
+using namespace std;
+
+int main() {
+    int a = 15;
+    int b = 25;
+    cout << a + b << endl;
+    return 0;
+}
+
+사진은 카톡으로 보내겠습니다.. 번거롭게 하여 죄송합니다
